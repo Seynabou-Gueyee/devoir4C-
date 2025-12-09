@@ -1,0 +1,125 @@
+@using devoir.Models
+@model CompteDetailViewModel
+@{
+    ViewData["Title"] = "Détails du Compte";
+}
+
+<div class="container mt-5">
+    <h2>Détails du Compte</h2>
+    
+    @* --- Champ de Recherche (Toujours visible) --- *@
+    <div class="card mb-4 p-3 bg-light">
+        <form asp-action="Detail" method="get" class="form-inline d-flex align-items-center">
+            <div class="form-group mr-3">
+                <input type="text" name="numeroCompte" class="form-control" 
+                       placeholder="Saisir le numéro de compte (ex: C00123456)" 
+                       value="@Model?.NumeroCompteRecherche" required />
+            </div>
+            <button type="submit" class="btn btn-primary">OK</button>
+        </form>
+    </div>
+
+    @* Message d'erreur *@
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger" role="alert">
+            @TempData["ErrorMessage"]
+        </div>
+    }
+
+    @* --- Affichage des Détails (Affiché si le ViewModel contient un Compte) --- *@
+    @if (Model != null && Model.Compte != null)
+    {
+        <div class="row">
+            <div class="col-md-4">
+                @* 5.1 Informations du Compte *@
+                <div class="card mb-4">
+                    <div class="card-header bg-info text-white">Informations du compte</div>
+                    <div class="card-body">
+                        <p><strong>Nº Compte:</strong> @Model.Compte.NumeroCompte</p>
+                        <p><strong>Titulaire:</strong> @Model.Compte.Titulaire.Nom</p>
+                        <p><strong>Solde actuel:</strong> <strong>@Model.Compte.SoldeActuel.ToString("N0") FCFA</strong></p>
+                        <p><strong>Statut:</strong> <span class="badge @(Model.Compte.Statut == "Bloqué" ? "badge-warning" : "badge-success")">@Model.Compte.Statut</span></p>
+                        @if (Model.Compte.Statut == "Bloqué" && Model.Compte.DateDeblocage.HasValue)
+                        {
+                             <p><strong>Date de déblocage:</strong> @Model.Compte.DateDeblocage.Value.ToShortDateString()</p>
+                        }
+                    </div>
+                </div>
+
+                @* 5.2 Statistiques *@
+                <div class="card">
+                    <div class="card-header bg-success text-white">Statistiques</div>
+                    <div class="card-body">
+                        <p><strong>Total des dépôts:</strong> @Model.Statistiques.TotalDepots.ToString("N0") FCFA</p>
+                        <p><strong>Total des retraits:</strong> @Model.Statistiques.TotalRetraits.ToString("N0") FCFA</p>
+                        <p><strong>Nombre de transactions:</strong> @Model.Statistiques.NombreTransactions</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                @* 5.3 Historique des transactions (Filtrage et Pagination) *@
+                <h4>Historique des transactions</h4>
+
+                @* Boutons de Filtrage *@
+                <div class="mb-3 d-flex justify-content-end">
+                    <a class="btn btn-sm @(Model.FiltreActif == null ? "btn-info" : "btn-outline-info") mr-2" 
+                       asp-action="Detail" asp-route-numeroCompte="@Model.Compte.NumeroCompte" asp-route-page="1">Tous</a>
+                    <a class="btn btn-sm @(Model.FiltreActif == "Dépôt" ? "btn-success" : "btn-outline-success") mr-2" 
+                       asp-action="Detail" asp-route-numeroCompte="@Model.Compte.NumeroCompte" asp-route-filtre="Dépôt" asp-route-page="1">Dépôt</a>
+                    <a class="btn btn-sm @(Model.FiltreActif == "Retrait" ? "btn-danger" : "btn-outline-danger")" 
+                       asp-action="Detail" asp-route-numeroCompte="@Model.Compte.NumeroCompte" asp-route-filtre="Retrait" asp-route-page="1">Retrait</a>
+                </div>
+
+                @* Tableau des Transactions *@
+                <table class="table table-bordered table-hover">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Solde après</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var trans in Model.Transactions)
+                        {
+                            <tr class="@(trans.Type == "Dépôt" ? "table-success" : "table-danger")">
+                                <td>@trans.Date.ToShortDateString()</td>
+                                <td>@trans.Type</td>
+                                <td>@trans.Montant.ToString("N0") FCFA</td>
+                                <td>@trans.SoldeApres.ToString("N0") FCFA</td>
+                                <td>@trans.Description</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                
+                @* Contrôles de Pagination *@
+                <nav>
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item @(Model.CurrentPage <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Detail" asp-route-numeroCompte="@Model.Compte.NumeroCompte" 
+                               asp-route-filtre="@Model.FiltreActif" asp-route-page="@(Model.CurrentPage - 1)">Précédent</a>
+                        </li>
+
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                                <a class="page-link" asp-action="Detail" asp-route-numeroCompte="@Model.Compte.NumeroCompte" 
+                                   asp-route-filtre="@Model.FiltreActif" asp-route-page="@i">@i</a>
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Detail" asp-route-numeroCompte="@Model.Compte.NumeroCompte" 
+                               asp-route-filtre="@Model.FiltreActif" asp-route-page="@(Model.CurrentPage + 1)">Suivant</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    }
+</div>
